@@ -1,0 +1,32 @@
+# Build output
+build/
+bin/
+atm
+*.o
+*.obj
+*.d
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+*.out
+*.app
+*.dSYM/
+*.pdb
+*.ilk
+
+# CMake (if added later)
+CMakeFiles/
+CMakeCache.txt
+cmake-build-*/
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
