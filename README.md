@@ -4,7 +4,12 @@ An object-oriented ATM system for **Montana Savings Bank (MSB)**, a regional ban
 
 > Built for **CS 3500 Software Engineering** (Fall 2025). The design is specified in UML (use case, class, static-relationship and communication diagrams), and the code follows that design.
 
-![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus) ![UML](https://img.shields.io/badge/design-UML-orange) ![Build](https://img.shields.io/badge/build-g%2B%2B%20%7C%20clang-success)
+[![CI](https://github.com/niraj244/ATM-Banking-System-cpp/actions/workflows/ci.yml/badge.svg)](https://github.com/niraj244/ATM-Banking-System-cpp/actions/workflows/ci.yml)
+![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus)
+![Tests](https://img.shields.io/badge/tests-52%20passing-brightgreen)
+![Sanitizers](https://img.shields.io/badge/ASan%20%2B%20UBSan-clean-brightgreen)
+![UML](https://img.shields.io/badge/design-UML-orange)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ---
 
@@ -14,8 +19,9 @@ An object-oriented ATM system for **Montana Savings Bank (MSB)**, a regional ban
 - **Inheritance and polymorphism:** `ATM_OS` and `DB_OS` share an abstract `SecureSystem` base class that provides password + MFA login, lockout and role checks. Each subclass supplies its own roles through a pure virtual method.
 - **Business rules enforced in code:** customer tiers, the $500 daily limit, $10 increments, overdraft protection, service fees, check holds, transfer restrictions and PIN lockout.
 - **Security by design:** masked card numbers, hashed staff credentials, one-time MFA codes that expire, role-based authorization, and an audit log for every action.
+- **52 automated tests** covering every business rule, lockout path and role check, run by a dependency-free test harness.
+- **Continuous integration** on GitHub Actions: GCC and Clang on Linux and macOS with `-Werror`, AddressSanitizer + UndefinedBehaviorSanitizer, and a CMake/CTest build.
 - **Scripted demo** (`main.cpp`) that runs every use case end to end, including the error paths.
-- Compiles with no warnings under `-Wall -Wextra -Wpedantic`.
 
 ---
 
@@ -104,11 +110,19 @@ An object-oriented ATM system for **Montana Savings Bank (MSB)**, a regional ban
 │   ├── Activity.h / .cpp        # transaction / preference record
 │   ├── Error_Handling.h / .cpp  # error codes, retry + lock state
 │   └── main.cpp                 # scripted end-to-end demo
+├── tests/
+│   ├── test_framework.h         # minimal self-registering test harness
+│   ├── test_main.cpp            # runner (captures program output)
+│   ├── test_core.cpp            # Types, Screen, Error_Handling, Activity, MFA, DB_Interface
+│   ├── test_atm.cpp             # customer flows across all three tiers
+│   └── test_security.cpp        # cabinet access, staff login, MFA, RBAC
 ├── docs/
 │   └── ATM_System_Architecture_Spec.pdf
 ├── assets/                      # UML diagrams used in this README
+├── .github/workflows/ci.yml     # build + test matrix, sanitizers, CMake
+├── CMakeLists.txt
 ├── Makefile
-└── README.md
+└── LICENSE
 ```
 
 ---
@@ -123,9 +137,35 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -O2 src/*.cpp -o atm
 ./atm
 
 # Option 2: Makefile (incremental build into ./build)
-make        # build
-make run    # build + run the demo
-make clean  # remove build artifacts
+make           # build the demo
+make run       # build + run the demo
+make test      # build + run the unit tests
+make sanitize  # run the tests under AddressSanitizer + UBSan
+make clean     # remove build artifacts
+
+# Option 3: CMake + CTest
+cmake -S . -B build-cmake && cmake --build build-cmake
+ctest --test-dir build-cmake --output-on-failure
+```
+
+### Testing
+
+The test suite (`tests/`) has 52 unit and integration tests. Each test sets up its own ATM, database and customers, so tests don't affect each other and need no external services. Coverage includes:
+
+| Area | Examples |
+|---|---|
+| Customer rules | $10 increments, $500 daily limit across sessions, overdraft cap for Preferred customers, Non-MSB fees and account restrictions, rejecting deposits with coins, rejecting transfers that would zero an account or overpay a loan |
+| Authentication | PIN lockout after 3 attempts, locked cards refusing the correct PIN, session required for every operation |
+| Staff security | single-use MFA codes, lockout after a replayed code or 3 bad passwords, role checks for BM / ABM / VendorTech / admin / employee |
+| Infrastructure | DB connection required before processing, maintenance mode blocking customers, cash-on-hand limits |
+
+```
+$ make test
+  PASS  daily_limit_of_500_spans_transactions
+  PASS  preferred_overdraft_is_capped_at_500
+  PASS  replayed_mfa_code_locks_staff_account
+  ...
+52 tests, 52 passed, 0 failed
 ```
 
 The demo runs seven scenarios:
@@ -184,6 +224,19 @@ The specification covers all four SDLC phases:
 - **Simulated database.** `DB_Interface` stores customers in memory with the same interface a real Oracle client would need: authenticate, process transaction, log and update accounting. Swapping in a real connector would not affect the rest of the system.
 - **Changes from the paper design:** method signatures now take parameters (amounts, accounts, credentials) where the UML used placeholders. `SecureSystem` was added to remove duplicated login logic between `ATM_OS` and `DB_OS`. Setters that could escalate privileges, such as `set_access_level`, were left out on purpose.
 - **Demo-grade security.** The hashing and PIN storage are simplified for a self-contained demo. A production system would use salted key-derivation functions and HSM-backed PIN verification.
+
+## Possible Extensions
+
+- Replace the in-memory store with a real database layer behind the `DB_Interface` API, for example SQLite locally or Oracle OCI in production.
+- Represent money as integer cents, or a decimal type, instead of `double`.
+- Add an interactive terminal UI driven by the same `ATM` controller.
+- Make `DB_Interface` thread-safe so several ATMs can share one database instance.
+
+---
+
+## License
+
+The source code is released under the [MIT License](LICENSE).
 
 ---
 

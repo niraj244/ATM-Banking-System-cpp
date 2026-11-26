@@ -30,3 +30,6 @@ cmake-build-*/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local build directories
+build-*/
